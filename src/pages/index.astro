@@ -1,0 +1,84 @@
+---
+import { getCollection } from "astro:content";
+import WikiLayout from "../layouts/WikiLayout.astro";
+
+const allPages = await getCollection("wiki");
+
+const entities = allPages.filter((p) => p.data.wiki_type === "entity");
+const concepts = allPages.filter((p) => p.data.wiki_type === "concept");
+const sources = allPages.filter((p) => p.data.wiki_type === "source");
+
+function sortByTitle(a: any, b: any) {
+  return (a.data.title ?? a.id).localeCompare(b.data.title ?? b.id);
+}
+---
+
+<WikiLayout title="Index">
+  <div class="index-header">
+    <h1>LLM Wiki</h1>
+    <p>하네스-독립 지식 자산 · {allPages.length}개 페이지</p>
+  </div>
+
+  <input
+    type="text"
+    class="search-box"
+    placeholder="검색..."
+    id="search"
+    autocomplete="off"
+  />
+
+  <div id="page-sections">
+    {entities.length > 0 && (
+      <div class="section">
+        <h2>Entities ({entities.length})</h2>
+        <ul class="page-list">
+          {entities.sort(sortByTitle).map((page) => (
+            <li data-search={`${page.data.title ?? ""} ${page.data.aliases?.join(" ") ?? ""} ${page.data.entity_type ?? ""}`.toLowerCase()}>
+              <a href={`/${page.id}`} class="page-title">{page.data.title ?? page.id}</a>
+              {page.data.entity_type && <span class="tag page-type">{page.data.entity_type}</span>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+
+    {concepts.length > 0 && (
+      <div class="section">
+        <h2>Concepts ({concepts.length})</h2>
+        <ul class="page-list">
+          {concepts.sort(sortByTitle).map((page) => (
+            <li data-search={`${page.data.title ?? ""} ${page.data.aliases?.join(" ") ?? ""}`.toLowerCase()}>
+              <a href={`/${page.id}`} class="page-title">{page.data.title ?? page.id}</a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+
+    {sources.length > 0 && (
+      <div class="section">
+        <h2>Sources ({sources.length})</h2>
+        <ul class="page-list">
+          {sources.sort(sortByTitle).map((page) => (
+            <li data-search={`${page.data.title ?? ""} ${page.data.aliases?.join(" ") ?? ""}`.toLowerCase()}>
+              <a href={`/${page.id}`} class="page-title">{page.data.title ?? page.id}</a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+  </div>
+
+  <script>
+    const search = document.getElementById("search") as HTMLInputElement;
+    const items = document.querySelectorAll<HTMLLIElement>(".page-list li");
+
+    search.addEventListener("input", () => {
+      const q = search.value.toLowerCase().trim();
+      items.forEach((li) => {
+        const text = li.getAttribute("data-search") ?? "";
+        li.classList.toggle("hidden", q !== "" && !text.includes(q));
+      });
+    });
+  </script>
+</WikiLayout>

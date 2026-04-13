@@ -1,0 +1,80 @@
+---
+import { getCollection, render } from "astro:content";
+import WikiLayout from "../layouts/WikiLayout.astro";
+
+export async function getStaticPaths() {
+  const pages = await getCollection("wiki");
+  return pages.map((page) => ({
+    params: { slug: page.id },
+    props: { page },
+  }));
+}
+
+const { page } = Astro.props;
+const { Content } = await render(page);
+
+const allPages = await getCollection("wiki");
+
+// Build reverse relationships (pages that link TO this page)
+const backlinks = allPages.filter((p) =>
+  p.data.relationships?.some((r) => {
+    const target = r.target.replace(/\.md$/, "");
+    return target === page.id || page.id.endsWith(target);
+  })
+);
+
+const relationships = page.data.relationships ?? [];
+---
+
+<WikiLayout title={page.data.title ?? page.id}>
+  <article class="wiki-page">
+    <h1>{page.data.title ?? page.id}</h1>
+    <div class="wiki-meta">
+      {page.data.wiki_type && <span class="tag">{page.data.wiki_type}</span>}
+      {page.data.entity_type && <span class="tag">{page.data.entity_type}</span>}
+      {page.data.updated && <span>updated {page.data.updated.toISOString().slice(0, 10)}</span>}
+    </div>
+
+    <div class="wiki-content">
+      <Content />
+    </div>
+
+    {relationships.length > 0 && (
+      <div class="relationships">
+        <h2>Relationships</h2>
+        {relationships.map((rel) => {
+          const targetId = rel.target.replace(/\.md$/, "");
+          const linked = allPages.find((p) => p.id === targetId || p.id.endsWith(targetId));
+          return (
+            <div class="rel-item">
+              <span class="rel-type">{rel.type}</span>
+              {linked ? (
+                <a href={`/${linked.id}`}>{linked.data.title ?? linked.id}</a>
+              ) : (
+                <span>{rel.target}</span>
+              )}
+              {rel.note && <span style="color: var(--text-muted); font-size: 0.85rem;">— {rel.note}</span>}
+            </div>
+          );
+        })}
+      </div>
+    )}
+
+    {backlinks.length > 0 && (
+      <div class="relationships">
+        <h2>Backlinks</h2>
+        {backlinks.map((bl) => (
+          <div class="rel-item">
+            <span class="rel-type">
+              {bl.data.relationships?.find((r) => {
+                const t = r.target.replace(/\.md$/, "");
+                return t === page.id || page.id.endsWith(t);
+              })?.type ?? "links"}
+            </span>
+            <a href={`/${bl.id}`}>{bl.data.title ?? bl.id}</a>
+          </div>
+        ))}
+      </div>
+    )}
+  </article>
+</WikiLayout>
